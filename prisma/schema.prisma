@@ -1,0 +1,163 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  BRAND_ADMIN
+  BRANCH_MANAGER
+  CASHIER_WAITER
+  KITCHEN_STAFF
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+enum ItemStatus {
+  PENDING
+  PREPARING
+  DONE
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branches       Branch[]
+  tables         Table[]
+  users          User[]
+  products       Product[]
+  branchProducts BranchProduct[]
+  orders         Order[]
+}
+
+model Branch {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  address   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tables         Table[]
+  users          User[]
+  branchProducts BranchProduct[]
+  orders         Order[]
+}
+
+model Table {
+  id                 String   @id @default(uuid())
+  branchId           String
+  tenantId           String
+  number             String
+  seats              Int      @default(4)
+  activeSessionToken String?  // JWT for table session validation
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  branch Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@unique([branchId, number])
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         UserRole @default(CASHIER_WAITER)
+  tenantId     String?  // Nullable for SUPER_ADMIN
+  branchId     String?  // Nullable for SUPER_ADMIN and BRAND_ADMIN
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  tenantId    String
+  nameEn      String
+  nameMy      String
+  descEn      String?
+  descMy      String?
+  image       String?
+  category    String
+  basePrice   Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchProducts BranchProduct[]
+  orderItems     OrderItem[]
+}
+
+model BranchProduct {
+  id        String   @id @default(uuid())
+  branchId  String
+  tenantId  String
+  productId String
+  price     Float
+  isSoldOut Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, productId])
+}
+
+model Order {
+  id             String        @id @default(uuid())
+  branchId       String
+  tenantId       String
+  tableId        String
+  status         OrderStatus   @default(PENDING)
+  paymentStatus  PaymentStatus @default(UNPAID)
+  totalPrice     Float
+  idempotencyKey String        @unique
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  branch Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  table  Table       @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  items  OrderItem[]
+}
+
+model OrderItem {
+  id        String     @id @default(uuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Float
+  notes     String?
+  status    ItemStatus @default(PENDING)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}

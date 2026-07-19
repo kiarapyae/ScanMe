@@ -1,0 +1,6 @@
+{
+  "name": "scanme",
+  "description": "Multi-Tenant SaaS QR-Code Based Smart Table Self-Ordering System with real-time Socket.io KDS, POS, and Sales Analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
